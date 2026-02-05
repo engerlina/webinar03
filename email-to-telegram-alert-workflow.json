@@ -1,0 +1,94 @@
+{
+  "name": "Email to Telegram Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "subject:URGENT"
+        }
+      },
+      "id": "gmail-trigger",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [0, 0],
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const items = $input.all();\nreturn items.map(({ json: item }) => {\n  const headers = item.payload?.headers || [];\n  const getHeader = (name) => (headers.find(h => h.name && h.name.toLowerCase() === name.toLowerCase())?.value || '');\n  const from = item.From || item.from || getHeader('From');\n  const subject = item.Subject || item.subject || getHeader('Subject');\n  const snippet = (item.snippet || item.textPlain || item.plainText || '').toString();\n  const bodyPreview = snippet.substring(0, 200) + (snippet.length > 200 ? '...' : '');\n  const threadId = item.threadId || item.id || '';\n  const gmailLink = `https://mail.google.com/mail/u/0/#inbox/${threadId}`;\n  return { json: { sender: from, subject, bodyPreview, gmailLink } };\n});"
+      },
+      "id": "format-message",
+      "name": "Format Alert Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [224, 0]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": 1348571050,
+        "text": "=🚨 *URGENT Email Alert*\n\n*From:* {{ $json.sender }}\n*Subject:* {{ $json.subject }}\n\n*Preview:*\n{{ $json.bodyPreview }}\n\n📧 [Open in Gmail]({{ $json.gmailLink }})"
+      },
+      "id": "telegram-send",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [448, 0],
+      "credentials": {
+        "telegramApi": {
+          "name": "my-telegram-bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert Message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
